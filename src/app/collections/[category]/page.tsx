@@ -61,7 +61,7 @@ export default async function CollectionPage({
   const meta = COLLECTION_META[category];
   if (!meta) notFound();
 
-  const products = listProducts({ category, sort: "featured" });
+  const products = await listProducts({ category, sort: "featured" });
 
   return (
     <CatalogView

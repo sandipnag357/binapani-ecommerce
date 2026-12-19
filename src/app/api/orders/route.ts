@@ -14,7 +14,7 @@ export async function GET() {
   if (!user || user.role !== "admin") {
     return NextResponse.json({ error: "Admin access required" }, { status: 403 });
   }
-  return NextResponse.json({ orders: listAllOrders() });
+  return NextResponse.json({ orders: await listAllOrders() });
 }
 
 export async function POST(req: NextRequest) {
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
 
     let subtotalCents = 0;
     for (const raw of itemsInput) {
-      const prod = getProductById(String(raw.productId));
+      const prod = await getProductById(String(raw.productId));
       if (!prod) {
         return NextResponse.json(
           { error: `Product no longer available: ${raw.productName || raw.productId}` },
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
         ? body.paymentMethod
         : "card";
 
-    const order = createOrder({
+    const order = await createOrder({
       userId: session?.userId ?? null,
       customerName: String(body.customerName || "").trim(),
       customerEmail: String(body.customerEmail || "").trim(),

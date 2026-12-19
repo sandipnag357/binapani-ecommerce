@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const order = getOrderByNumber(orderNumber, email || undefined);
+  const order = await getOrderByNumber(orderNumber, email || undefined);
   if (!order) {
     return NextResponse.json(
       { error: "No matching order found. Verify your order number (e.g. BNP-104821)." },

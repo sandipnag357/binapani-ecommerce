@@ -12,14 +12,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (findUserByEmail(String(email))) {
+    if (await findUserByEmail(String(email))) {
       return NextResponse.json(
         { error: "An account with this email already exists" },
         { status: 409 }
       );
     }
 
-    const user = createUser({
+    const user = await createUser({
       name: String(name),
       email: String(email),
       password: String(password),

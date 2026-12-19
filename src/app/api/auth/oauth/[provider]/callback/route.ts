@@ -140,7 +140,7 @@ export async function GET(
       );
     }
 
-    const user = upsertOAuthUser(profile);
+    const user = await upsertOAuthUser(profile);
     const token = signSessionToken({
       userId: user.id,
       email: user.email,

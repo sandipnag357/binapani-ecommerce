@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-    const res = addSubscriber(String(email));
+    const res = await addSubscriber(String(email));
     return NextResponse.json({
       ok: true,
       alreadySubscribed: !res.created,

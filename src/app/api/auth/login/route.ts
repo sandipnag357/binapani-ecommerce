@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const user = findUserByEmail(String(email));
+    const user = await findUserByEmail(String(email));
     if (!user || !verifyPassword(String(password), user.passwordHash)) {
       return NextResponse.json(
         { error: "Invalid email or password" },

@@ -7,7 +7,9 @@ export async function GET() {
   if (!user || user.role !== "admin") {
     return NextResponse.json({ error: "Admin access required" }, { status: 403 });
   }
-  const metrics = getAdminMetrics();
-  const products = listProducts();
+  const [metrics, products] = await Promise.all([
+    getAdminMetrics(),
+    listProducts(),
+  ]);
   return NextResponse.json({ metrics, products });
 }

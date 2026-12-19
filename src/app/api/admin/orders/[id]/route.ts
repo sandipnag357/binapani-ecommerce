@@ -28,7 +28,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid order status" }, { status: 400 });
   }
 
-  const updated = updateOrderStatus(
+  const updated = await updateOrderStatus(
     id,
     status,
     body.trackingCode ? String(body.trackingCode) : undefined

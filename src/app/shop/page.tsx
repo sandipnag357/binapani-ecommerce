@@ -17,7 +17,7 @@ export default async function ShopPage({
   searchParams: Promise<{ search?: string }>;
 }) {
   const sp = await searchParams;
-  const products = listProducts({ sort: "featured" });
+  const products = await listProducts({ sort: "featured" });
 
   return (
     <CatalogView

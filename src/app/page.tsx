@@ -16,10 +16,14 @@ import { ProductCard } from "@/components/ProductCard";
 
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
-  const featuredProducts = listProducts({ featured: true }).slice(0, 8);
-  const newArrivals = listProducts({ newArrival: true }).slice(0, 4);
-  const reviews = getRecentReviews(6);
+export default async function HomePage() {
+  const [featured, arrivals, reviews] = await Promise.all([
+    listProducts({ featured: true }),
+    listProducts({ newArrival: true }),
+    getRecentReviews(6),
+  ]);
+  const featuredProducts = featured.slice(0, 8);
+  const newArrivals = arrivals.slice(0, 4);
 
   const jsonLd = {
     "@context": "https://schema.org",

@@ -7,11 +7,11 @@ export async function GET() {
   if (!session) {
     return NextResponse.json({ user: null, orders: [] });
   }
-  const user = getUserById(session.userId);
+  const user = await getUserById(session.userId);
   if (!user) {
     return NextResponse.json({ user: null, orders: [] });
   }
-  const orders = listOrdersForUser(user.id, user.email);
+  const orders = await listOrdersForUser(user.id, user.email);
   return NextResponse.json({ user, orders });
 }
 
@@ -22,7 +22,7 @@ export async function PATCH(req: NextRequest) {
   }
   try {
     const body = await req.json();
-    const updated = updateUserProfile(session.userId, {
+    const updated = await updateUserProfile(session.userId, {
       name: body.name ? String(body.name) : undefined,
       phone: body.phone !== undefined ? String(body.phone) : undefined,
       address: body.address !== undefined ? String(body.address) : undefined,

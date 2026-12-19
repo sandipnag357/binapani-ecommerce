@@ -13,7 +13,7 @@ export async function PATCH(
 
   const { id } = await context.params;
   const body = await req.json();
-  const updated = updateProduct(id, {
+  const updated = await updateProduct(id, {
     name: body.name,
     subtitle: body.subtitle,
     priceCents:
@@ -41,7 +41,7 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
-  const ok = deleteProduct(id);
+  const ok = await deleteProduct(id);
   if (!ok) {
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }

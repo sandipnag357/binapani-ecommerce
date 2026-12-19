@@ -6,10 +6,10 @@ export async function GET(
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
-  const product = getProductBySlug(slug);
+  const product = await getProductBySlug(slug);
   if (!product) {
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }
-  const reviews = getReviewsForProduct(product.id);
+  const reviews = await getReviewsForProduct(product.id);
   return NextResponse.json({ product, reviews });
 }

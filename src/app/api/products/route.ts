@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   const search = searchParams.get("search") ?? undefined;
   const sort = searchParams.get("sort") ?? undefined;
 
-  const products = listProducts({
+  const products = await listProducts({
     category,
     featured,
     newArrival,
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const product = createProduct({
+    const product = await createProduct({
       name: String(body.name || "").trim(),
       subtitle: String(body.subtitle || "").trim(),
       description: String(body.description || "").trim(),
