@@ -95,7 +95,7 @@ export default function HomePage() {
               <p className="text-xs font-semibold tracking-wider text-[#141414] uppercase">
                 Complimentary Express
               </p>
-              <p className="text-xs text-[#6F6A63]">Worldwide shipping $300+</p>
+              <p className="text-xs text-[#6F6A63]">Pan-India shipping ₹10,000+</p>
             </div>
           </div>
           <div className="flex items-center gap-3">

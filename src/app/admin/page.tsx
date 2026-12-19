@@ -6,11 +6,14 @@ import {
   AlertTriangle,
   BarChart3,
   Box,
+  Check,
   DollarSign,
   Package,
+  Pencil,
   Plus,
   ShoppingBag,
   Trash2,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 import type { Order, OrderStatus, Product } from "@/lib/types";
@@ -43,6 +46,7 @@ export default function AdminDashboardPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"orders" | "products">("orders");
+  const [toastMsg, setToastMsg] = useState("");
 
   // New Product Form
   const [showNewForm, setShowNewForm] = useState(false);
@@ -50,13 +54,27 @@ export default function AdminDashboardPage() {
   const [newSubtitle, setNewSubtitle] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [newCategory, setNewCategory] = useState<"women" | "men">("women");
-  const [newPriceDollars, setNewPriceDollars] = useState("260");
+  const [newPriceDollars, setNewPriceDollars] = useState("4999");
   const [newStock, setNewStock] = useState("20");
   const [newIsArrival, setNewIsArrival] = useState(true);
   const [creating, setCreating] = useState(false);
 
-  const fetchDashboard = useCallback(async () => {
-    setLoading(true);
+  // Inline / Modal Price & Item Editor
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editCategory, setEditCategory] = useState<"women" | "men">("women");
+  const [editPriceRupees, setEditPriceRupees] = useState("");
+  const [editStock, setEditStock] = useState("");
+  const [editIsNewArrival, setEditIsNewArrival] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(""), 3000);
+  };
+
+  const fetchDashboard = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch("/api/admin/metrics", { cache: "no-store" });
       if (res.ok) {
@@ -65,7 +83,7 @@ export default function AdminDashboardPage() {
         setProducts(data.products);
       }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -87,7 +105,8 @@ export default function AdminDashboardPage() {
       body: JSON.stringify({ status }),
     });
     if (res.ok) {
-      await fetchDashboard();
+      await fetchDashboard(true);
+      showToast(`Order updated to ${status}`);
     }
   };
 
@@ -98,7 +117,48 @@ export default function AdminDashboardPage() {
       body: JSON.stringify({ stock: Math.max(0, nextStock) }),
     });
     if (res.ok) {
-      await fetchDashboard();
+      await fetchDashboard(true);
+      showToast("Stock updated");
+    }
+  };
+
+  const startEditingProduct = (p: Product) => {
+    setEditingId(p.id);
+    setEditName(p.name);
+    setEditCategory(p.category);
+    setEditPriceRupees(String(Math.round(p.priceCents / 100)));
+    setEditStock(String(p.stock));
+    setEditIsNewArrival(p.isNewArrival);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingId) return;
+    setSavingEdit(true);
+    try {
+      const priceCents = Math.max(
+        100,
+        Math.round(Number(editPriceRupees) * 100)
+      );
+      const stock = Math.max(0, Math.round(Number(editStock) || 0));
+      const res = await fetch(`/api/admin/products/${editingId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editName.trim(),
+          category: editCategory,
+          priceCents,
+          stock,
+          isNewArrival: editIsNewArrival,
+        }),
+      });
+      if (res.ok) {
+        setEditingId(null);
+        await fetchDashboard(true);
+        showToast(`Updated "${editName.trim()}" to ₹${Math.round(priceCents / 100)}`);
+      }
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -107,7 +167,8 @@ export default function AdminDashboardPage() {
       method: "DELETE",
     });
     if (res.ok) {
-      await fetchDashboard();
+      await fetchDashboard(true);
+      showToast("Item removed from catalog");
     }
   };
 
@@ -139,7 +200,8 @@ export default function AdminDashboardPage() {
         setNewSubtitle("");
         setNewDesc("");
         setShowNewForm(false);
-        await fetchDashboard();
+        await fetchDashboard(true);
+        showToast("New item published to storefront");
       }
     } finally {
       setCreating(false);
@@ -161,15 +223,14 @@ export default function AdminDashboardPage() {
           Atelier Admin Access Required
         </h1>
         <p className="mt-3 text-sm text-[#6F6A63]">
-          Sign in with the administrator account (<code>admin@binapani.com</code>{" "}
-          / <code>admin123</code>) or use the one-click Demo Admin button on
-          the sign-in page.
+          Sign in through the dedicated Administrator Portal using your admin
+          email and password to view incoming orders and manage inventory.
         </p>
         <Link
-          href="/login"
+          href="/admin/login"
           className="mt-6 inline-block bg-[#141414] px-7 py-3.5 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:bg-[#9A5B3A]"
         >
-          Go to Sign In
+          Go to Admin Sign In
         </Link>
       </div>
     );
@@ -198,9 +259,16 @@ export default function AdminDashboardPage() {
           }}
           className="inline-flex items-center gap-2 bg-[#141414] px-5 py-3 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:bg-[#9A5B3A]"
         >
-          <Plus className="h-4 w-4" /> Add New Garment
+          <Plus className="h-4 w-4" /> Add New Item
         </button>
       </div>
+
+      {toastMsg && (
+        <div className="mt-4 flex items-center gap-2 border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+          <Check className="h-4 w-4" />
+          {toastMsg}
+        </div>
+      )}
 
       {/* KPI Cards */}
       {metrics && (
@@ -289,14 +357,14 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* Create Product Modal/Panel */}
+      {/* Create Product Form */}
       {showNewForm && (
         <form
           onSubmit={handleCreateProduct}
           className="mt-8 space-y-4 border border-[#141414] bg-white p-6"
         >
           <h2 className="font-editorial text-2xl font-medium">
-            Create New Garment
+            Create New Item
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <input
@@ -304,7 +372,7 @@ export default function AdminDashboardPage() {
               required
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="Garment Name (e.g. Ira Handloom Cape)"
+              placeholder="Item Name (e.g. Ira Handloom Cape)"
               className="border border-[#D4CCC2] px-3.5 py-2.5 text-sm"
             />
             <input
@@ -329,10 +397,10 @@ export default function AdminDashboardPage() {
               <input
                 type="number"
                 required
-                min={10}
+                min={100}
                 value={newPriceDollars}
                 onChange={(e) => setNewPriceDollars(e.target.value)}
-                placeholder="Price ($)"
+                placeholder="Price (₹)"
                 className="border border-[#D4CCC2] px-3.5 py-2.5 text-sm"
               />
               <input
@@ -376,11 +444,119 @@ export default function AdminDashboardPage() {
                 disabled={creating}
                 className="bg-[#141414] px-5 py-2 text-xs font-semibold tracking-wider text-white uppercase hover:bg-[#9A5B3A]"
               >
-                {creating ? "Publishing..." : "Publish Garment"}
+                {creating ? "Publishing..." : "Publish Item"}
               </button>
             </div>
           </div>
         </form>
+      )}
+
+      {/* Edit Product / Price Modal */}
+      {editingId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={handleSaveEdit}
+            className="w-full max-w-xl space-y-4 border border-[#141414] bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-[#E6DFD5] pb-3">
+              <h2 className="font-editorial text-2xl font-medium">
+                Update Item &amp; Price
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditingId(null)}
+                className="text-[#6F6A63] hover:text-[#141414]"
+                aria-label="Close editor"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-semibold tracking-wider text-[#6F6A63] uppercase">
+                  Item Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="mt-1 w-full border border-[#D4CCC2] px-3 py-2 text-sm focus:border-[#141414] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold tracking-wider text-[#6F6A63] uppercase">
+                  Price (₹ INR)
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={editPriceRupees}
+                  onChange={(e) => setEditPriceRupees(e.target.value)}
+                  className="mt-1 w-full border border-[#D4CCC2] px-3 py-2 text-sm font-semibold focus:border-[#141414] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold tracking-wider text-[#6F6A63] uppercase">
+                  Stock
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  value={editStock}
+                  onChange={(e) => setEditStock(e.target.value)}
+                  className="mt-1 w-full border border-[#D4CCC2] px-3 py-2 text-sm focus:border-[#141414] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E6DFD5] pt-4">
+              <div className="flex items-center gap-6">
+                <select
+                  value={editCategory}
+                  onChange={(e) =>
+                    setEditCategory(e.target.value as "women" | "men")
+                  }
+                  className="border border-[#D4CCC2] px-3 py-1.5 text-xs"
+                >
+                  <option value="women">Women</option>
+                  <option value="men">Men</option>
+                </select>
+
+                <label className="flex items-center gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={editIsNewArrival}
+                    onChange={(e) => setEditIsNewArrival(e.target.checked)}
+                  />
+                  New Arrival
+                </label>
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingId(null)}
+                  className="border border-[#D4CCC2] px-4 py-2 text-xs uppercase"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="bg-[#141414] px-5 py-2 text-xs font-semibold tracking-wider text-white uppercase hover:bg-[#9A5B3A] disabled:opacity-60"
+                >
+                  {savingEdit ? "Saving..." : "Save Price & Details"}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Tabs */}
@@ -487,7 +663,7 @@ export default function AdminDashboardPage() {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-[#E6DFD5] bg-[#FAF8F5] text-[#6F6A63] uppercase">
-                <th className="px-4 py-3.5">Garment</th>
+                <th className="px-4 py-3.5">Item</th>
                 <th className="px-4 py-3.5">SKU</th>
                 <th className="px-4 py-3.5">Category</th>
                 <th className="px-4 py-3.5">Price</th>
@@ -509,7 +685,16 @@ export default function AdminDashboardPage() {
                   <td className="px-4 py-3.5 text-[#6F6A63]">{p.sku}</td>
                   <td className="px-4 py-3.5 capitalize">{p.category}</td>
                   <td className="px-4 py-3.5 font-semibold">
-                    {formatPrice(p.priceCents)}
+                    <div className="flex items-center gap-2">
+                      <span>{formatPrice(p.priceCents)}</span>
+                      <button
+                        type="button"
+                        onClick={() => startEditingProduct(p)}
+                        className="inline-flex items-center gap-1 border border-[#D4CCC2] bg-[#FAF8F5] px-2 py-0.5 text-[10px] font-semibold uppercase hover:border-[#141414]"
+                      >
+                        <Pencil className="h-3 w-3" /> Edit
+                      </button>
+                    </div>
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="inline-flex items-center gap-2">

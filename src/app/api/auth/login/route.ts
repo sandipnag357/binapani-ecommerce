@@ -8,7 +8,7 @@ import {
 
 export async function POST(req: NextRequest) {
   try {
-    const { email, password } = await req.json();
+    const { email, password, adminOnly } = await req.json();
     if (!email || !password) {
       return NextResponse.json(
         { error: "Email and password are required" },
@@ -21,6 +21,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Invalid email or password" },
         { status: 401 }
+      );
+    }
+
+    if (adminOnly && user.role !== "admin") {
+      return NextResponse.json(
+        { error: "This portal is restricted to BINAPANI administrators." },
+        { status: 403 }
       );
     }
 

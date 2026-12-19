@@ -1,28 +1,40 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ShieldCheck, User as UserIcon } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ShieldCheck } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
+import { OAuthButtons } from "@/components/OAuthButtons";
+import { PasswordInput } from "@/components/PasswordInput";
 
-export default function LoginPage() {
+const OAUTH_ERRORS: Record<string, string> = {
+  unsupported_provider: "Unsupported sign-in provider.",
+  oauth_state_mismatch: "OAuth session expired. Please try again.",
+  invalid_oauth_email: "A valid email address is required to sign in.",
+  oauth_failed: "Could not complete social sign-in. Please check OAuth configuration.",
+};
+
+function LoginFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { refresh } = useAuth();
 
+  const oauthErrorKey = searchParams.get("error") || "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(OAUTH_ERRORS[oauthErrorKey] || "");
 
-  const submitLogin = async (loginEmail: string, loginPass: string) => {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setLoading(true);
     setError("");
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: loginEmail, password: loginPass }),
+        body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Sign in failed");
@@ -33,11 +45,6 @@ export default function LoginPage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    submitLogin(email, password);
   };
 
   return (
@@ -53,7 +60,20 @@ export default function LoginPage() {
           Access your orders, saved addresses, and private client privileges.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        {/* Next.js OAuth Providers */}
+        <div className="mt-6">
+          <OAuthButtons />
+        </div>
+
+        <div className="my-6 flex items-center gap-3">
+          <div className="h-px flex-1 bg-[#E6DFD5]" />
+          <span className="text-[11px] font-medium tracking-[0.16em] text-[#9B958E] uppercase">
+            Or with Email
+          </span>
+          <div className="h-px flex-1 bg-[#E6DFD5]" />
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold tracking-wider text-[#6F6A63] uppercase">
               Email Address
@@ -63,7 +83,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="clara@example.com"
+              placeholder="you@example.com"
               className="mt-1.5 w-full border border-[#D4CCC2] px-3.5 py-2.5 text-sm focus:border-[#141414] focus:outline-none"
             />
           </div>
@@ -71,14 +91,7 @@ export default function LoginPage() {
             <label className="block text-xs font-semibold tracking-wider text-[#6F6A63] uppercase">
               Password
             </label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="mt-1.5 w-full border border-[#D4CCC2] px-3.5 py-2.5 text-sm focus:border-[#141414] focus:outline-none"
-            />
+            <PasswordInput value={password} onChange={setPassword} />
           </div>
 
           {error && (
@@ -96,31 +109,6 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* One-Click Demo Accounts */}
-        <div className="mt-7 border-t border-[#E6DFD5] pt-6">
-          <p className="text-[11px] font-semibold tracking-[0.16em] text-[#6F6A63] uppercase">
-            Instant Demo Access
-          </p>
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => submitLogin("clara@example.com", "binapani123")}
-              className="flex items-center justify-center gap-1.5 border border-[#D4CCC2] bg-[#FAF8F5] px-3 py-2.5 text-xs font-medium text-[#141414] hover:border-[#141414]"
-            >
-              <UserIcon className="h-3.5 w-3.5 text-[#9A5B3A]" />
-              Demo Customer
-            </button>
-            <button
-              type="button"
-              onClick={() => submitLogin("admin@binapani.com", "admin123")}
-              className="flex items-center justify-center gap-1.5 border border-[#D4CCC2] bg-[#FAF8F5] px-3 py-2.5 text-xs font-medium text-[#141414] hover:border-[#141414]"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-[#9A5B3A]" />
-              Demo Admin
-            </button>
-          </div>
-        </div>
-
         <p className="mt-6 text-center text-xs text-[#6F6A63]">
           New to BINAPANI?{" "}
           <Link
@@ -130,7 +118,31 @@ export default function LoginPage() {
             Create an Account
           </Link>
         </p>
+
+        <div className="mt-6 border-t border-[#E6DFD5] pt-5 text-center">
+          <Link
+            href="/admin/login"
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.14em] text-[#6F6A63] uppercase hover:text-[#9A5B3A]"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Atelier Administrator Login →
+          </Link>
+        </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-md px-4 py-20 text-center text-sm text-[#6F6A63]">
+          Loading sign-in...
+        </div>
+      }
+    >
+      <LoginFormContent />
+    </Suspense>
   );
 }

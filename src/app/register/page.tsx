@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthContext";
+import { OAuthButtons } from "@/components/OAuthButtons";
+import { PasswordInput } from "@/components/PasswordInput";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -51,7 +53,19 @@ export default function RegisterPage() {
           drops.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <div className="mt-6">
+          <OAuthButtons />
+        </div>
+
+        <div className="my-6 flex items-center gap-3">
+          <div className="h-px flex-1 bg-[#E6DFD5]" />
+          <span className="text-[11px] font-medium tracking-[0.16em] text-[#9B958E] uppercase">
+            Or Register with Email
+          </span>
+          <div className="h-px flex-1 bg-[#E6DFD5]" />
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold tracking-wider text-[#6F6A63] uppercase">
               Full Name
@@ -94,14 +108,10 @@ export default function RegisterPage() {
             <label className="block text-xs font-semibold tracking-wider text-[#6F6A63] uppercase">
               Password (6+ characters)
             </label>
-            <input
-              type="password"
-              required
-              minLength={6}
+            <PasswordInput
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="mt-1.5 w-full border border-[#D4CCC2] px-3.5 py-2.5 text-sm focus:border-[#141414] focus:outline-none"
+              onChange={setPassword}
+              minLength={6}
             />
           </div>
 

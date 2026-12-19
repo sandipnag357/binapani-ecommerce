@@ -55,7 +55,7 @@ export default async function ProductDetailPage({
     brand: { "@type": "Brand", name: "BINAPANI" },
     offers: {
       "@type": "Offer",
-      priceCurrency: "USD",
+      priceCurrency: "INR",
       price: (product.priceCents / 100).toFixed(2),
       availability:
         product.stock > 0

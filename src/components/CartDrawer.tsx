@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Minus, Plus, ShoppingBag, Trash2, X, ArrowRight } from "lucide-react";
 import { useCart } from "./CartContext";
-import { formatPrice } from "@/lib/format";
+import { FREE_EXPRESS_THRESHOLD_CENTS, formatPrice } from "@/lib/format";
 
 export function CartDrawer() {
   const {
@@ -19,7 +19,7 @@ export function CartDrawer() {
 
   if (!isOpen) return null;
 
-  const freeShippingThreshold = 30000; // $300
+  const freeShippingThreshold = FREE_EXPRESS_THRESHOLD_CENTS;
   const remaining = Math.max(0, freeShippingThreshold - subtotalCents);
   const progress = Math.min(100, (subtotalCents / freeShippingThreshold) * 100);
 

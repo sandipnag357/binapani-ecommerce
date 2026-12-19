@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { createOrder, getProductById, listAllOrders } from "@/lib/db";
-import { PROMO_CODES } from "@/lib/format";
+import {
+  EXPRESS_SHIPPING_CENTS,
+  FREE_EXPRESS_THRESHOLD_CENTS,
+  FREE_STANDARD_THRESHOLD_CENTS,
+  PROMO_CODES,
+  STANDARD_SHIPPING_CENTS,
+} from "@/lib/format";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -69,12 +75,12 @@ export async function POST(req: NextRequest) {
     const shippingMethod = body.shippingMethod === "express" ? "express" : "standard";
     const shippingCents =
       shippingMethod === "express"
-        ? subtotalCents >= 30000
+        ? subtotalCents >= FREE_EXPRESS_THRESHOLD_CENTS
           ? 0
-          : 2500
-        : subtotalCents >= 20000
+          : EXPRESS_SHIPPING_CENTS
+        : subtotalCents >= FREE_STANDARD_THRESHOLD_CENTS
         ? 0
-        : 1200;
+        : STANDARD_SHIPPING_CENTS;
 
     const taxableCents = Math.max(0, subtotalCents - discountCents);
     const taxCents = Math.round(taxableCents * 0.08);

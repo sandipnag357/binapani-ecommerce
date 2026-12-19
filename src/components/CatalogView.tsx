@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import type { Product } from "@/lib/types";
+import { formatPrice } from "@/lib/format";
 import { ProductCard } from "./ProductCard";
 
 interface CatalogViewProps {
@@ -25,7 +26,7 @@ export function CatalogView({
   const [search, setSearch] = useState(initialSearch);
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [sizeFilter, setSizeFilter] = useState<string>("all");
-  const [maxPrice, setMaxPrice] = useState<number>(60000);
+  const [maxPrice, setMaxPrice] = useState<number>(2500000);
   const [sort, setSort] = useState<string>("featured");
   const [showFilters, setShowFilters] = useState(false);
 
@@ -203,13 +204,13 @@ export function CatalogView({
 
           <div>
             <label className="block text-xs font-semibold tracking-[0.14em] text-[#141414] uppercase">
-              Max Price: ${Math.round(maxPrice / 100)}
+              Max Price: {formatPrice(maxPrice)}
             </label>
             <input
               type="range"
-              min={10000}
-              max={60000}
-              step={2500}
+              min={300000}
+              max={2500000}
+              step={100000}
               value={maxPrice}
               onChange={(e) => setMaxPrice(Number(e.target.value))}
               className="mt-3 w-full accent-[#9A5B3A]"
@@ -233,7 +234,7 @@ export function CatalogView({
               setSearch("");
               setCategoryFilter("all");
               setSizeFilter("all");
-              setMaxPrice(60000);
+              setMaxPrice(2500000);
             }}
             className="mt-6 bg-[#141414] px-6 py-3 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:bg-[#9A5B3A]"
           >

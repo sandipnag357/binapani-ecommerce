@@ -37,7 +37,7 @@ export function Header() {
     <header className="sticky top-0 z-40 border-b border-[#E6DFD5] bg-[#FAF8F5]/95 backdrop-blur-md">
       {/* Announcement Bar */}
       <div className="bg-[#141414] px-4 py-2 text-center text-[11px] font-medium tracking-[0.18em] text-[#FAF8F5] uppercase">
-        Complimentary Express Delivery on Orders Over $300 · Use Code{" "}
+        Complimentary Express Delivery on Orders Over ₹10,000 · Use Code{" "}
         <span className="text-[#E2B496]">BINAPANI10</span> for 10% Off
       </div>
 

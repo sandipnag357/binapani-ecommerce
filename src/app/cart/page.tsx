@@ -5,12 +5,19 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useCart } from "@/components/CartContext";
-import { formatPrice } from "@/lib/format";
+import {
+  FREE_STANDARD_THRESHOLD_CENTS,
+  STANDARD_SHIPPING_CENTS,
+  formatPrice,
+} from "@/lib/format";
 
 export default function CartPage() {
   const { items, removeItem, updateQuantity, subtotalCents } = useCart();
 
-  const estimatedShipping = subtotalCents >= 20000 || subtotalCents === 0 ? 0 : 1200;
+  const estimatedShipping =
+    subtotalCents >= FREE_STANDARD_THRESHOLD_CENTS || subtotalCents === 0
+      ? 0
+      : STANDARD_SHIPPING_CENTS;
   const estimatedTax = Math.round(subtotalCents * 0.08);
   const total = subtotalCents + estimatedShipping + estimatedTax;
 

@@ -8,13 +8,22 @@ import {
   CheckCircle2,
   CreditCard,
   Lock,
+  QrCode,
   ShieldCheck,
   Smartphone,
   Truck,
 } from "lucide-react";
 import { useCart } from "@/components/CartContext";
 import { useAuth } from "@/components/AuthContext";
-import { PROMO_CODES, formatPrice } from "@/lib/format";
+import { UpiQrModal, type UpiQrSession } from "@/components/UpiQrModal";
+import {
+  EXPRESS_SHIPPING_CENTS,
+  FREE_EXPRESS_THRESHOLD_CENTS,
+  FREE_STANDARD_THRESHOLD_CENTS,
+  PROMO_CODES,
+  STANDARD_SHIPPING_CENTS,
+  formatPrice,
+} from "@/lib/format";
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -48,6 +57,9 @@ export default function CheckoutPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [upiSession, setUpiSession] = useState<UpiQrSession | null>(null);
+  const [verifyingUpi, setVerifyingUpi] = useState(false);
+  const [upiError, setUpiError] = useState("");
 
   useEffect(() => {
     if (user) {
@@ -67,12 +79,12 @@ export default function CheckoutPage() {
     : 0;
   const shippingCents =
     shippingMethod === "express"
-      ? subtotalCents >= 30000
+      ? subtotalCents >= FREE_EXPRESS_THRESHOLD_CENTS
         ? 0
-        : 2500
-      : subtotalCents >= 20000
+        : EXPRESS_SHIPPING_CENTS
+      : subtotalCents >= FREE_STANDARD_THRESHOLD_CENTS
       ? 0
-      : 1200;
+      : STANDARD_SHIPPING_CENTS;
   const taxableCents = Math.max(0, subtotalCents - discountCents);
   const taxCents = Math.round(taxableCents * 0.08);
   const totalCents = taxableCents + shippingCents + taxCents;
@@ -88,14 +100,69 @@ export default function CheckoutPage() {
     }
   };
 
+  const finalizeOrder = async (paymentIntentId: string) => {
+    const orderRes = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        customerName,
+        customerEmail,
+        customerPhone,
+        shippingAddress,
+        shippingCity,
+        shippingPostalCode,
+        shippingCountry,
+        shippingMethod,
+        paymentMethod,
+        paymentIntentId,
+        promoCode: appliedPromo,
+        items,
+      }),
+    });
+    const orderData = await orderRes.json();
+    if (!orderRes.ok) {
+      throw new Error(orderData.error || "Could not create order");
+    }
+
+    clearCart();
+    await refresh();
+    router.push(
+      `/track-order?orderNumber=${encodeURIComponent(
+        orderData.order.orderNumber
+      )}&placed=1`
+    );
+  };
+
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (items.length === 0) return;
 
     setSubmitting(true);
     setError("");
+    setUpiError("");
     try {
-      // 1. Authorize via Stripe / Payment Gateway endpoint
+      // UPI flow: generate scannable QR scanner modal first, do NOT place order yet
+      if (paymentMethod === "upi") {
+        const qrRes = await fetch("/api/payments/stripe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "create_upi_qr",
+            amountCents: totalCents,
+            paymentMethod: "upi",
+            customerEmail,
+            upiId,
+          }),
+        });
+        const qrData = await qrRes.json();
+        if (!qrRes.ok) {
+          throw new Error(qrData.error || "Could not generate UPI QR code");
+        }
+        setUpiSession(qrData);
+        return;
+      }
+
+      // Card or COD flow
       const payRes = await fetch("/api/payments/stripe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -114,41 +181,40 @@ export default function CheckoutPage() {
         throw new Error(payData.error || "Payment authorization declined");
       }
 
-      // 2. Persist verified order
-      const orderRes = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customerName,
-          customerEmail,
-          customerPhone,
-          shippingAddress,
-          shippingCity,
-          shippingPostalCode,
-          shippingCountry,
-          shippingMethod,
-          paymentMethod,
-          paymentIntentId: payData.paymentIntentId,
-          promoCode: appliedPromo,
-          items,
-        }),
-      });
-      const orderData = await orderRes.json();
-      if (!orderRes.ok) {
-        throw new Error(orderData.error || "Could not create order");
-      }
-
-      clearCart();
-      await refresh();
-      router.push(
-        `/track-order?orderNumber=${encodeURIComponent(
-          orderData.order.orderNumber
-        )}&placed=1`
-      );
+      await finalizeOrder(payData.paymentIntentId);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Checkout failed");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleConfirmUpiPaid = async (utrNumber: string) => {
+    if (!upiSession) return;
+    setVerifyingUpi(true);
+    setUpiError("");
+    try {
+      const verifyRes = await fetch("/api/payments/stripe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "verify_upi",
+          paymentMethod: "upi",
+          paymentIntentId: upiSession.paymentIntentId,
+          amountCents: totalCents,
+          customerEmail,
+          utrNumber,
+        }),
+      });
+      const verifyData = await verifyRes.json();
+      if (!verifyRes.ok) {
+        throw new Error(verifyData.error || "UPI verification failed");
+      }
+      await finalizeOrder(verifyData.paymentIntentId);
+    } catch (err) {
+      setUpiError(err instanceof Error ? err.message : "UPI verification failed");
+    } finally {
+      setVerifyingUpi(false);
     }
   };
 
@@ -321,7 +387,7 @@ export default function CheckoutPage() {
                   </p>
                 </div>
                 <span className="text-xs font-semibold">
-                  {subtotalCents >= 30000 ? "Free" : "$25"}
+                  {subtotalCents >= FREE_EXPRESS_THRESHOLD_CENTS ? "Free" : "₹499"}
                 </span>
               </button>
 
@@ -343,7 +409,7 @@ export default function CheckoutPage() {
                   </p>
                 </div>
                 <span className="text-xs font-semibold">
-                  {subtotalCents >= 20000 ? "Free" : "$12"}
+                  {subtotalCents >= FREE_STANDARD_THRESHOLD_CENTS ? "Free" : "₹199"}
                 </span>
               </button>
             </div>
@@ -444,21 +510,39 @@ export default function CheckoutPage() {
             )}
 
             {paymentMethod === "upi" && (
-              <div className="mt-5 border border-[#EAE4DC] bg-[#FAF8F5] p-5">
-                <label className="block text-xs font-semibold tracking-wider text-[#6F6A63] uppercase">
-                  UPI Virtual Payment Address (VPA)
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={upiId}
-                  onChange={(e) => setUpiId(e.target.value)}
-                  placeholder="name@okaxis"
-                  className="mt-1.5 w-full border border-[#D4CCC2] bg-white px-3.5 py-2.5 text-sm focus:border-[#141414] focus:outline-none"
-                />
-                <p className="mt-2 text-[11px] text-[#6F6A63]">
-                  Supports Google Pay, PhonePe, Paytm, and BHIM instant settlement.
-                </p>
+              <div className="mt-5 space-y-3 border border-[#EAE4DC] bg-[#FAF8F5] p-5">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-[#D4CCC2] bg-white text-[#9A5B3A]">
+                    <QrCode className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold tracking-wider text-[#141414] uppercase">
+                      Dynamic UPI QR Scanner
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#6F6A63]">
+                      Click{" "}
+                      <span className="font-semibold text-[#141414]">
+                        &ldquo;Generate UPI QR &amp; Pay&rdquo;
+                      </span>{" "}
+                      to generate a scannable QR code for Google Pay, PhonePe,
+                      Paytm, or BHIM. Your order will be placed only after you
+                      scan and confirm payment.
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold tracking-wider text-[#6F6A63] uppercase">
+                    Your UPI ID (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={upiId}
+                    onChange={(e) => setUpiId(e.target.value)}
+                    placeholder="name@okaxis"
+                    className="mt-1.5 w-full border border-[#D4CCC2] bg-white px-3.5 py-2.5 text-sm focus:border-[#141414] focus:outline-none"
+                  />
+                </div>
               </div>
             )}
 
@@ -575,14 +659,38 @@ export default function CheckoutPage() {
               disabled={submitting}
               className="mt-6 flex w-full items-center justify-center gap-2 bg-[#141414] py-4 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-colors hover:bg-[#9A5B3A] disabled:opacity-60"
             >
-              <Lock className="h-4 w-4" />
+              {paymentMethod === "upi" ? (
+                <QrCode className="h-4 w-4" />
+              ) : (
+                <Lock className="h-4 w-4" />
+              )}
               {submitting
-                ? "Authorizing Payment..."
+                ? paymentMethod === "upi"
+                  ? "Generating UPI QR..."
+                  : "Authorizing Payment..."
+                : paymentMethod === "upi"
+                ? `Generate UPI QR & Pay ${formatPrice(totalCents)}`
+                : paymentMethod === "cod"
+                ? `Place COD Order · ${formatPrice(totalCents)}`
                 : `Authorize & Pay ${formatPrice(totalCents)}`}
             </button>
           </div>
         </div>
       </form>
+
+      {upiSession && (
+        <UpiQrModal
+          session={upiSession}
+          totalCents={totalCents}
+          verifying={verifyingUpi}
+          error={upiError}
+          onConfirmPaid={handleConfirmUpiPaid}
+          onCancel={() => {
+            setUpiSession(null);
+            setUpiError("");
+          }}
+        />
+      )}
     </div>
   );
 }
