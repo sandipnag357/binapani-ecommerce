@@ -186,6 +186,15 @@ export function Footer() {
                     Client Account
                   </Link>
                 </li>
+                <li>
+                  <a
+                    href="/BINAPANI_Project_Report.pdf"
+                    download="BINAPANI_Project_Report.pdf"
+                    className="hover:text-white"
+                  >
+                    Project Report (PDF) ↓
+                  </a>
+                </li>
               </ul>
             </div>
 
