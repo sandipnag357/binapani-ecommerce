@@ -10,9 +10,28 @@ echo.
 
 where node >nul 2>nul
 if errorlevel 1 (
+  if exist "C:\Program Files\nodejs\node.exe" (
+    set "PATH=C:\Program Files\nodejs;%PATH%"
+  )
+)
+
+where node >nul 2>nul
+if errorlevel 1 (
   echo [ERROR] Node.js was not found in PATH. Please install Node.js LTS first.
   pause
   exit /b 1
+)
+
+netstat -ano | findstr ":3000 " | findstr "LISTENING" >nul 2>nul
+if not errorlevel 1 (
+  echo [INFO] BINAPANI server is already running on http://localhost:3000
+  if "%BINAPANI_NO_BROWSER%"=="" (
+    echo Opening http://localhost:3000 in your browser...
+    start "" "http://localhost:3000"
+  )
+  echo.
+  pause
+  exit /b 0
 )
 
 if not exist ".env.local" (
@@ -51,9 +70,11 @@ echo Press Ctrl+C anytime to stop the server.
 echo ========================================================
 echo.
 
-call npm.cmd run start
-if errorlevel 1 (
-  echo.
-  echo [ERROR] Server stopped unexpectedly.
-  pause
+if "%BINAPANI_NO_BROWSER%"=="" (
+  start /b cmd /c "timeout /t 3 /nobreak >nul && start http://localhost:3000"
 )
+
+call npm.cmd run start
+echo.
+echo Server stopped.
+pause
